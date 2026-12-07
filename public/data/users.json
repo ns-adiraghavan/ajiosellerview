@@ -1,0 +1,28 @@
+{
+  "users": [
+    {
+      "id": "lj0znpub",
+      "email": "sellerview@netscribes.com",
+      "name": "Netscribes Admin",
+      "role": "admin",
+      "canViewContacts": true,
+      "active": true,
+      "salt": "7UJslgw/pJ6ZT7waWivbKg==",
+      "hash": "fHhAw5SHLMiYoeof1Zys9eG3vfu3c5AqHiQ4CrNNFdI=",
+      "iter": 100000,
+      "createdAt": "2026-12-07T07:11:20Z"
+    },
+    {
+      "id": "PEIL2N4F",
+      "email": "sellerviewclient@netscribes.com",
+      "name": "Client Viewer",
+      "role": "client",
+      "canViewContacts": false,
+      "active": true,
+      "salt": "26xSWIiIK7xFoPpeG+FJIA==",
+      "hash": "BVF0HpqUbXLJjJ6bMha5qb1T2wDv60p7pzr1x4rCDew=",
+      "iter": 100000,
+      "createdAt": "2026-12-07T07:11:20Z"
+    }
+  ]
+}
