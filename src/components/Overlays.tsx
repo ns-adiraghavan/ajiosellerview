@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import DataTable, { type Col } from "./DataTable";
 import { useUi } from "./UiContext";
-import { BEST_LABEL, BUCKET_LABEL, EXCL_LABEL, NC_LABEL, bucketOf, dur, type SellerView } from "../data/metrics";
+import { BEST_LABEL, BUCKET_LABEL, EXCL_LABEL, NC_LABEL, REACH_LABEL, bucketOf, dur, type SellerView } from "../data/metrics";
 import type { Call, Pii } from "../data/types";
 import { fmtDate } from "../lib/format";
 
@@ -14,7 +14,7 @@ export function callCols(pii: Pii | null, q: number): Col<Call>[] {
     { key: "date", label: "Date", value: (c) => c.date ?? "", render: (c) => fmtDate(c.date) },
     { key: "time", label: "Time (IST)", value: (c) => c.time ?? "" },
     { key: "agent", label: "Agent", value: (c) => c.agent ?? "(unknown)" },
-    { key: "status", label: "Status", value: (c) => (c.connected ? "Connected" : `Not connected · ${c.nc ? NC_LABEL[c.nc] : ""}`) },
+    { key: "status", label: "Status", value: (c) => (c.connected ? "Connected" : `Not connected · ${c.nc ? NC_LABEL[c.nc] : ""}${c.redial ? " · back-to-back redial" : ""}`) },
     { key: "outcome", label: "Outcome", value: (c) => (c.connected ? BUCKET_LABEL[bucketOf(c, q)] : c.disp ?? "Untagged") },
     { key: "talk", label: "Talk", align: "r", value: (c) => c.talkSec, render: (c) => dur(c.talkSec) },
     { key: "agentT", label: "Agent time", align: "r", value: (c) => c.agentSec, render: (c) => dur(c.agentSec) },
@@ -56,7 +56,8 @@ export function sellerCols(ui: { pii: Pii | null; canViewContacts: boolean; sell
     ...ui.sellerColumns.map((c): Col<SellerView> => ({ key: `a:${c}`, label: c, value: (v) => v.row.attrs[c] ?? "" })),
     { key: "contacted", label: "Contacted", value: (v) => (v.attempts ? "Yes" : "No") },
     { key: "attempts", label: "Attempts", align: "r", value: (v) => v.attempts },
-    { key: "outcome", label: "Outcome", value: (v) => (v.best ? BEST_LABEL[v.best] : v.attempts ? "Never connected" : "Not attempted") },
+    { key: "sepDay", label: "Separate attempts (best day)", align: "r", value: (v) => v.maxSepDay },
+    { key: "outcome", label: "Outcome", value: (v) => (v.best ? BEST_LABEL[v.best] : v.reach ? `Never connected · ${REACH_LABEL[v.reach]}` : "Not attempted") },
     { key: "lastAgent", label: "Last agent", value: (v) => v.last?.agent ?? "" },
     { key: "lastDate", label: "Last call", value: (v) => (v.last ? `${v.last.date ?? ""} ${v.last.time ?? ""}`.trim() : "") },
     ...(pii ? [{ key: "lastNote", label: "Last note", value: (v: SellerView) => [...v.calls].reverse().map((c) => pii.notes[c.id]).find(Boolean) ?? "", render: (v: SellerView) => <span className="clamp">{[...v.calls].reverse().map((c) => pii.notes[c.id]).find(Boolean) ?? ""}</span> }] : []),
