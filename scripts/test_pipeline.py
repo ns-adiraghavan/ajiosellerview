@@ -70,6 +70,21 @@ def test_year():
     check("year entered", (info["year"], info["yearSource"]), ("2025", "entered"))
 
 
+def test_dispositions():
+    F = CB.F
+    D, C = F["dispName"], F["dispCode"]
+    base = {F["status"]: "Answered", F["date"]: "04/12/2026 10:00:00", F["client"]: "+919000000001"}
+    cases = {"a": ("Interested", "INT"), "b": ("Not Interested", "NINTR"), "c": ("Callback Requested", "CLBCK"), "d": ("Ringing Not Responding", "RNR"),
+             "e": ("Call Picked Disconnected", "CPD"), "f": ("Not Reachable Switched Off", "NRSO"), "g": ("not reachable switched off", ""),
+             "h": ("", "CPD"), "i": ("", ""), "j": ("Busy", "BSY")}
+    state = {k: {**base, D: n, C: c} for k, (n, c) in cases.items()}
+    out = CB.derive(state, {}, [], {})
+    got = {r["id"]: r["outcome"] for r in out["rows"]}
+    check("six dispositions + blank + unknown", got, {"a": "accepted", "b": "rejected", "c": "callback", "d": "rnr", "e": "cpd", "f": "nrso",
+                                                      "g": "nrso", "h": "cpd", "i": "untagged", "j": "other"})
+    check("unknown disposition flagged", [r["id"] for r in out["rows"] if "unknownDisposition" in r["flags"]], ["j"])
+
+
 def test_merge_rules():
     stored = {"a": {"x": "1", "Notes": "Call Later", "y": ""}, "b": {"x": "2"}}
     _, rep = merge(stored, {"a": {"x": "1", "Notes": "call later", "y": ""}}, ci_fields={"Notes"})
@@ -285,7 +300,7 @@ def acceptance():
 
 
 if __name__ == "__main__":
-    for t in (test_phone, test_agent, test_year, test_merge_rules, test_sellers_detect, test_end_to_end):
+    for t in (test_phone, test_agent, test_year, test_dispositions, test_merge_rules, test_sellers_detect, test_end_to_end):
         t()
     acceptance()
     print("\nFAILED" if fails else "\nall passed", f"({fails} failures)")
