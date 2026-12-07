@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import DataTable, { type Col } from "./DataTable";
 import { useUi } from "./UiContext";
-import { BEST_LABEL, BUCKET_LABEL, EXCL_LABEL, NC_LABEL, REACH_LABEL, bucketOf, dur, type SellerView } from "../data/metrics";
+import { BEST_LABEL, BUCKET_LABEL, EXCL_LABEL, NC_LABEL, OUTCOME_LABEL, REACH_LABEL, bucketOf, dur, type SellerView } from "../data/metrics";
 import type { Call, Pii } from "../data/types";
 import { fmtDate } from "../lib/format";
 
@@ -15,7 +15,7 @@ export function callCols(pii: Pii | null, q: number): Col<Call>[] {
     { key: "time", label: "Time (IST)", value: (c) => c.time ?? "" },
     { key: "agent", label: "Agent", value: (c) => c.agent ?? "(unknown)" },
     { key: "status", label: "Status", value: (c) => (c.connected ? "Connected" : `Not connected · ${c.nc ? NC_LABEL[c.nc] : ""}${c.redial ? " · back-to-back redial" : ""}`) },
-    { key: "outcome", label: "Outcome", value: (c) => (c.connected ? BUCKET_LABEL[bucketOf(c, q)] : c.disp ?? "Untagged") },
+    { key: "outcome", label: "Outcome", value: (c) => (c.outcome === "other" ? `${c.disp ?? ""} (not in disposition list)` : c.connected ? BUCKET_LABEL[bucketOf(c, q)] : OUTCOME_LABEL[c.outcome]) },
     { key: "talk", label: "Talk", align: "r", value: (c) => c.talkSec, render: (c) => dur(c.talkSec) },
     { key: "agentT", label: "Agent time", align: "r", value: (c) => c.agentSec, render: (c) => dur(c.agentSec) },
   ];
