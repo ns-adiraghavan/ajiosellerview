@@ -1,4 +1,7 @@
-export type Outcome = "accepted" | "rejected" | "callback" | "rnr" | "untagged" | "other";
+/** Agent Disposition Name: accepted = Interested, rejected = Not Interested, callback = Callback Requested,
+ *  rnr = Ringing Not Responding, cpd = Call Picked Disconnected, nrso = Not Reachable Switched Off,
+ *  untagged = blank, other = a name outside these six. Display labels: OUTCOME_LABEL. */
+export type Outcome = "accepted" | "rejected" | "callback" | "rnr" | "cpd" | "nrso" | "untagged" | "other";
 export type NcBucket = "unreachable" | "declined" | "noanswer" | "other";
 export type Exclusion = "test" | "excludeList" | "agentMobile";
 
