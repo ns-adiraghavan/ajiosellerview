@@ -27,6 +27,8 @@ export interface Call {
   pid: number | null;
   excl: Exclusion | null;
   flags: string[];
+  /** Set in the browser (markRedials): placed within settings.redialGapMin of the previous call to the same number that day. */
+  redial?: boolean;
 }
 
 export interface SellerRow { key: string; pid: number | null; attrs: Record<string, string>; flags: string[] }
@@ -46,8 +48,16 @@ export interface StoreInfo {
 export interface Meta { versionId: string; generatedAt: string; dataAsOf: string | null; calls: StoreInfo | null; sellers: StoreInfo | null }
 
 export interface SellerMapping { phone: string; private: string[] }
-export interface Settings { quickDropSec: number; attemptsN: number; rejectionNoteKeywords: string[]; sellerColumns: SellerMapping | null }
-export const DEFAULT_SETTINGS: Settings = { quickDropSec: 15, attemptsN: 3, rejectionNoteKeywords: [], sellerColumns: null };
+export interface Settings {
+  quickDropSec: number;
+  /** Separate attempts in one day needed before a never-connected seller counts as Unreachable. */
+  attemptsN: number;
+  /** A call to the same number within this many minutes of the previous one is a back-to-back redial. */
+  redialGapMin: number;
+  rejectionNoteKeywords: string[];
+  sellerColumns: SellerMapping | null;
+}
+export const DEFAULT_SETTINGS: Settings = { quickDropSec: 15, attemptsN: 3, redialGapMin: 30, rejectionNoteKeywords: [], sellerColumns: null };
 
 export type InputKind = "calls" | "sellers";
 export interface VersionEntry {
