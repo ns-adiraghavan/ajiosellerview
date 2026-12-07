@@ -16,5 +16,13 @@
     "refused",
     "no requirement"
   ],
-  "sellerColumns": null
+  "sellerColumns": {
+    "phone": "Contact Number",
+    "private": [
+      "Brand Name",
+      "Email",
+      "Contact Number",
+      "Lead ID"
+    ]
+  }
 }
