@@ -8,7 +8,7 @@ import { normPhone, merge } from "../src/lib/ingest/merge";
 import { previewCalls, previewSellers } from "../src/lib/ingest/preview";
 import { cleanId, yearFromFilename } from "../src/lib/ingest/calls";
 import { detectPhoneColumn, resolveMapping } from "../src/lib/ingest/sellers";
-import { callFunnel, sellerFunnel, sellerViews, timeByOutcome, agentRows, reconcile, type Node } from "../src/data/metrics";
+import { callFunnel, sellerFunnel, sellerViews, timeByOutcome, agentRows, reconcile, markRedials, reachOf, type Node } from "../src/data/metrics";
 import type { Call, SellerRow } from "../src/data/types";
 
 const FX = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -82,11 +82,25 @@ const ar = agentRows(calls, 15).find((r) => r.agent === "A")!;
 check("agent rejected split", [ar.rejectedQuick, ar.rejectedConv], [1, 1]);
 const sellers: SellerRow[] = [1, 2, 3, 4, 5].map((pid) => ({ key: `S${pid}`, pid, attrs: {}, flags: [] }));
 sellers.push({ key: "S6", pid: 2, attrs: {}, flags: ["sharedPhone"] });
-const views = sellerViews(sellers, calls);
+const views = sellerViews(sellers, markRedials(calls, 30), 1);
 check("best outcome ranking", views.map((v) => v.best), ["rejected", "accepted", "callback", null, null, "accepted"]);
 const sf = sellerFunnel(views, 1);
 check("seller funnel levels add up", sums(sf as Node<unknown>), true);
-check("never connected after N", sf.children[0].children[1].children[0].items.map((v) => v.row.key), ["S4"]);
+check("unreachable after N separate attempts", sf.children[0].children[1].children[0].items.map((v) => v.row.key), ["S4"]);
+
+// ---- back-to-back redials and Unreachable
+const nc = (time: string, p: Partial<Call> = {}) => call({ connected: false, status: "Missed", talkSec: 0, nc: "noanswer", outcome: "untagged", pid: 9, time, ...p });
+const day = markRedials([nc("10:00:00"), nc("10:10:00"), nc("10:50:00"), nc("11:05:00"), nc("10:05:00", { date: "2026-12-05" }), nc("10:02:00", { excl: "test" }), nc("10:12:00", { pid: 8 })], 30);
+check("redial = within 30 min of previous call to the number, same day", day.map((c) => !!c.redial), [false, true, false, true, false, false, false]);
+const r3 = (times: string[], dates?: string[]) => reachOf(markRedials(times.map((t, i) => nc(t, dates ? { date: dates[i] } : {})), 30), 3);
+check("3 back-to-back calls: not valid", r3(["10:00:00", "10:05:00", "10:10:00"]).reach, "backToBack");
+check("3 separate calls in a day: unreachable", r3(["10:00:00", "11:00:00", "12:00:00"]).reach, "unreachable");
+check("3 calls, 2 separate: not valid", r3(["10:00:00", "10:05:00", "12:00:00"]), { reach: "backToBack", maxSepDay: 2, maxCallsDay: 3 });
+check("3 separate calls over 2 days: too few", r3(["10:00:00", "11:00:00", "12:00:00"], ["2026-12-04", "2026-12-04", "2026-12-05"]).reach, "tooFew");
+check("connected seller has no reach", reachOf([call({ pid: 9 })], 3).reach, null);
+const nf = callFunnel(day.filter((c) => !c.excl), 15, 30).children[1];
+check("not connected splits separate / redial", nf.children.map((k) => [k.key, k.items.length]), [["ncSep", 4], ["ncRedial", 2]]);
+check("not connected funnel adds up", sums(nf as Node<unknown>), true);
 
 const withExcl = [...calls, call({ excl: "test", outcome: "callback" }), call({ excl: "agentMobile", connected: false, status: "Missed", talkSec: 0, agent: "B" })];
 const rec = reconcile(withExcl, { from: null, to: null, agents: [], attrCol: null, attrValues: [] });
