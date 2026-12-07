@@ -185,26 +185,64 @@ function outcomeKids(prefix: string, calls: Call[], rejLabel: string): Node[] {
     callNode(`${prefix}:${o}`, o === "rejected" ? rejLabel : OUTCOME_LABEL[o], calls.filter((c) => c.outcome === o), [], t(o)));
 }
 
-/** Dialled -> Connected / Not connected -> Quick drop / Conversation -> outcome. Each level adds up to its parent. */
-export function callFunnel(calls: Call[], q: number): Node {
+// --------------------------------------------------------------------------- redials
+const secOf = (t: string | null) => { if (!t) return null; const [h, m, s] = t.split(":").map(Number); return h * 3600 + m * 60 + (s || 0); };
+
+/** Marks back-to-back redials: a call placed within gapMin minutes (start to start) of the previous call to the same
+ *  number on the same day, whatever that call's result. Excluded calls are ignored. Returns new objects. */
+export function markRedials(calls: Call[], gapMin: number): Call[] {
+  const groups = new Map<string, Call[]>();
+  for (const c of calls) if (!c.excl && c.pid != null && c.date && c.time) { const k = `${c.pid}|${c.date}`; const l = groups.get(k); if (l) l.push(c); else groups.set(k, [c]); }
+  const redial = new Set<string>();
+  for (const cs of groups.values()) {
+    cs.sort((a, b) => a.time!.localeCompare(b.time!));
+    for (let i = 1; i < cs.length; i++) if (secOf(cs[i].time)! - secOf(cs[i - 1].time)! < gapMin * 60) redial.add(cs[i].id);
+  }
+  return calls.map((c) => ({ ...c, redial: redial.has(c.id) }));
+}
+/** Separate attempts = calls that are not back-to-back redials. */
+export const isSeparate = (c: Call) => !c.redial;
+
+/** Dialled -> Connected / Not connected -> Quick drop / Conversation (connected), Separate attempt / Back-to-back redial
+ *  (not connected) -> outcome / reason. Each level adds up to its parent. */
+export function callFunnel(calls: Call[], q: number, gapMin = 30): Node {
   const con = calls.filter((c) => c.connected), nc = calls.filter((c) => !c.connected);
   const quick = con.filter((c) => c.talkSec < q), conv = con.filter((c) => c.talkSec >= q);
-  const ncKids = (["unreachable", "noanswer", "declined", "other"] as NcBucket[]).map((b) => callNode(`nc:${b}`, NC_LABEL[b], nc.filter((c) => c.nc === b), [], "mute"));
+  const ncKids = (p: string, cs: Call[]) => (["unreachable", "noanswer", "declined", "other"] as NcBucket[]).map((b) => callNode(`${p}:${b}`, NC_LABEL[b], cs.filter((c) => c.nc === b), [], "mute"));
+  const sep = nc.filter(isSeparate), red = nc.filter((c) => c.redial);
   return callNode("dialled", "Dialled", calls, [
     callNode("connected", "Connected", con, [
       callNode("quick", `Quick drop (<${q}s talk)`, quick, outcomeKids("q", quick, "Rejected, quick drop"), "warn"),
       callNode("conv", `Conversation (≥${q}s)`, conv, outcomeKids("c", conv, "Rejected, conversation"), "blue"),
     ], "blue"),
-    callNode("notConnected", "Not connected", nc, ncKids, "warn"),
+    callNode("notConnected", "Not connected", nc, [
+      callNode("ncSep", "Separate attempt", sep, ncKids("ns", sep), "warn", `First call to the number that day, or ${gapMin}+ min after the previous one`),
+      callNode("ncRedial", `Back-to-back redial (<${gapMin} min)`, red, ncKids("nr", red), "mute", `Within ${gapMin} min of the previous call to the same number: does not count as a separate attempt`),
+    ], "warn"),
   ], "root");
 }
 
+export type Reach = "unreachable" | "backToBack" | "tooFew";
+export const REACH_LABEL: Record<Reach, string> = { unreachable: "Unreachable", backToBack: "Back-to-back only (not valid)", tooFew: "Not enough attempts yet" };
 export interface SellerView {
   row: SellerRow; calls: Call[]; attempts: number; connected: boolean; best: "accepted" | "callback" | "rejected" | "noTag" | null;
   last: Call | null; talkSec: number; agentSec: number;
+  /** Best single day: separate attempts and total calls. */
+  maxSepDay: number; maxCallsDay: number;
+  /** For never-connected sellers only. */
+  reach: Reach | null;
+}
+/** Never connected: Unreachable needs n separate attempts on one day; n+ calls on a day that are only that many because of redials is not valid. */
+export function reachOf(calls: Call[], n: number): { reach: Reach | null; maxSepDay: number; maxCallsDay: number } {
+  const days = new Map<string, Call[]>();
+  for (const c of calls) { const k = c.date ?? "?"; const l = days.get(k); if (l) l.push(c); else days.set(k, [c]); }
+  let maxSepDay = 0, maxCallsDay = 0;
+  for (const cs of days.values()) { maxCallsDay = Math.max(maxCallsDay, cs.length); maxSepDay = Math.max(maxSepDay, cs.filter(isSeparate).length); }
+  if (!calls.length || calls.some((c) => c.connected)) return { reach: null, maxSepDay, maxCallsDay };
+  return { reach: maxSepDay >= n ? "unreachable" : maxCallsDay >= n ? "backToBack" : "tooFew", maxSepDay, maxCallsDay };
 }
 const RANK = { accepted: 4, callback: 3, rejected: 2, noTag: 1 } as const;
-export function sellerViews(sellers: SellerRow[], calls: Call[]): SellerView[] {
+export function sellerViews(sellers: SellerRow[], calls: Call[], n = 3): SellerView[] {
   const byPid = new Map<number, Call[]>();
   for (const c of calls) if (c.pid != null) { const l = byPid.get(c.pid); if (l) l.push(c); else byPid.set(c.pid, [c]); }
   return sellers.map((row) => {
@@ -216,7 +254,7 @@ export function sellerViews(sellers: SellerRow[], calls: Call[]): SellerView[] {
       if (!best || RANK[b] > RANK[best]) best = b;
     }
     const sorted = [...cs].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
-    return { row, calls: cs, attempts: cs.length, connected: con.length > 0, best, last: sorted[sorted.length - 1] ?? null, talkSec: sum(cs, (c) => c.talkSec), agentSec: sum(cs, (c) => c.agentSec) };
+    return { row, calls: cs, attempts: cs.length, connected: con.length > 0, best, last: sorted[sorted.length - 1] ?? null, talkSec: sum(cs, (c) => c.talkSec), agentSec: sum(cs, (c) => c.agentSec), ...reachOf(cs, n) };
   });
 }
 export const BEST_LABEL = { accepted: "Accepted", callback: "Callback", rejected: "Rejected", noTag: "Connected, no tag" } as const;
@@ -232,8 +270,9 @@ export function sellerFunnel(views: SellerView[], n: number): Node<SellerView> {
     sn("attempted", "Attempted", att, [
       sn("sConnected", "Connected", con, best, "blue"),
       sn("never", "Never connected", never, [
-        sn("neverN", `${n}+ attempts`, never.filter((v) => v.attempts >= n), [], "crit", `Never connected after ${n} or more attempts`),
-        sn("neverLess", `Fewer than ${n} attempts`, never.filter((v) => v.attempts < n), [], "mute"),
+        sn("unreachable", `Unreachable (${n}+ separate/day)`, never.filter((v) => v.reach === "unreachable"), [], "crit", `Never connected, with ${n} or more separate attempts on one day`),
+        sn("backToBack", `Back-to-back only (${n}+ calls)`, never.filter((v) => v.reach === "backToBack"), [], "warn", `Reached ${n} calls on a day only through back-to-back redials: not a valid Unreachable`),
+        sn("tooFew", "Not enough attempts yet", never.filter((v) => v.reach === "tooFew"), [], "mute"),
       ], "warn"),
     ], "blue"),
     sn("notAttempted", "Not attempted", not, [], "mute"),
