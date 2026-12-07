@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { TABS, type TabKey } from "./config";
 import { getSession, loadUsers, setSession, toSession, type SessionUser } from "./auth";
 import { DEFAULT_VISIBILITY, loadAll, type Loaded } from "./data/store";
-import { NO_FILTERS, dateBounds, filterCalls, filterSellers, sellerIndex, sellerViews, type Filters, type SellerView } from "./data/metrics";
-import type { Call, User } from "./data/types";
+import { NO_FILTERS, dateBounds, filterCalls, filterSellers, markRedials, sellerIndex, sellerViews, type Filters, type SellerView } from "./data/metrics";
+import { DEFAULT_SETTINGS, type Call, type Settings, type User } from "./data/types";
 import { UiCtx, type Ui } from "./components/UiContext";
 import Login from "./components/Login";
 import Header from "./components/Header";
@@ -61,12 +61,14 @@ export default function App() {
   const tabs = useMemo(() => [...TABS.filter((t) => isAdmin || (data?.visibility ?? DEFAULT_VISIBILITY).tabs[t.key] !== false), ...(isAdmin ? [{ key: "upload" as const, label: "Upload" }] : [])], [data, isAdmin]);
   useEffect(() => { if (tabs.length && !tabs.some((t) => t.key === tab)) setTab(tabs[0].key); }, [tabs, tab]);
 
-  const allCalls = data?.calls ?? [];
+  const settings: Settings = useMemo(() => ({ ...DEFAULT_SETTINGS, ...(data?.settings ?? {}) }), [data]);
+  // Redials are marked on the whole store (before filters), so a filter never turns a redial into a "first" call.
+  const allCalls = useMemo(() => markRedials(data?.calls ?? [], settings.redialGapMin), [data, settings.redialGapMin]);
   const allSellers = data?.sellers ?? [];
   const idx = useMemo(() => sellerIndex(allSellers), [allSellers]);
   const calls = useMemo(() => filterCalls(allCalls, filters, idx), [allCalls, filters, idx]);
   const sellers = useMemo(() => filterSellers(allSellers, filters), [allSellers, filters]);
-  const views = useMemo(() => sellerViews(sellers, calls), [sellers, calls]);
+  const views = useMemo(() => sellerViews(sellers, calls, settings.attemptsN), [sellers, calls, settings.attemptsN]);
   const bounds = useMemo(() => dateBounds(allCalls), [allCalls]);
 
   const ui: Ui = useMemo(() => ({
@@ -74,10 +76,10 @@ export default function App() {
     openSellers: (title, s, sub) => setDrill({ kind: "sellers", title, sellers: s, sub }),
     pii: data?.pii ?? null,
     canViewContacts: !!user?.canViewContacts,
-    settings: data?.settings ?? { quickDropSec: 15, attemptsN: 3, rejectionNoteKeywords: [], sellerColumns: null },
+    settings,
     sellerColumns: data?.sellerColumns ?? [],
     toast,
-  }), [data, user, toast]);
+  }), [data, user, toast, settings]);
 
   if (!usersLoaded) return <Center title="Loading…" />;
   if (!user) return <Login users={users} onSignIn={(u) => { setSession(u); setUser(u); }} />;
@@ -101,7 +103,7 @@ export default function App() {
         ) : (
           <>
             <FilterBar filters={filters} setFilters={setFilters} calls={allCalls} sellers={allSellers} sellerColumns={data.sellerColumns} shown={calls.length} bounds={bounds} />
-            <main style={{ padding: 24 }}>{View && <View calls={calls} allCalls={allCalls} sellers={sellers} views={views} hasList={allSellers.length > 0} idx={idx} meta={meta} filters={filters} settings={data.settings} />}</main>
+            <main style={{ padding: 24 }}>{View && <View calls={calls} allCalls={allCalls} sellers={sellers} views={views} hasList={allSellers.length > 0} idx={idx} meta={meta} filters={filters} settings={settings} />}</main>
           </>
         )}
       </>
