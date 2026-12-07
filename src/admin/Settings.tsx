@@ -53,7 +53,7 @@ export default function Settings({ token, settings, calls, onChanged }: { token:
           <label>Unreachable: separate attempts in one day<div className="field"><input className="plain" inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, ""))} /></div></label>
           <label>Back-to-back redial: within (minutes) of the previous call to the number<div className="field"><input className="plain" inputMode="numeric" value={gap} onChange={(e) => setGap(e.target.value.replace(/\D/g, ""))} /></div></label>
         </div>
-        <label style={{ display: "block", marginTop: 10 }}>Rejection / wrong-person words in Notes (one per line). An Interested or Callback call whose note contains one is flagged in Data quality.
+        <label style={{ display: "block", marginTop: 10 }}>Rejection / wrong-person words in Notes (one per line). An Interested or Callback Requested call whose note contains one is flagged in Data quality.
           <div className="field"><textarea className="plain" rows={7} style={{ width: "100%" }} value={kw} onChange={(e) => setKw(e.target.value)} /></div></label>
         <button className="btn primary" style={{ marginTop: 10 }} disabled={busy} onClick={saveRules}>Save thresholds</button>
       </Card>
