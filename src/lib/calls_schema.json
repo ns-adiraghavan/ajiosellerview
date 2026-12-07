@@ -28,7 +28,17 @@
     "Interested": "accepted",
     "Not Interested": "rejected",
     "Callback Requested": "callback",
-    "Ringing Not Responding": "rnr"
+    "Ringing Not Responding": "rnr",
+    "Call Picked Disconnected": "cpd",
+    "Not Reachable Switched Off": "nrso"
+  },
+  "outcomeCodes": {
+    "INT": "accepted",
+    "NINTR": "rejected",
+    "CLBCK": "callback",
+    "RNR": "rnr",
+    "CPD": "cpd",
+    "NRSO": "nrso"
   },
   "notConnected": [
     { "bucket": "unreachable", "label": "Unreachable", "match": ["channel unavailable", "unallocated", "invalid number"] },
