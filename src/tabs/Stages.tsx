@@ -48,7 +48,7 @@ export default function Stages({ calls, views, hasList, settings }: TabProps) {
     <div>
       <SectionTitle title="Call funnel" sub={`Each level adds up to its parent. Quick drop = connected with under ${settings.quickDropSec}s talk. Back-to-back redial = not connected and placed within ${settings.redialGapMin} min of the previous call to the same number that day. Click a block for its calls.`} />
       <Card><Funnel root={cf} kind="calls" empty="No calls in this selection." /><div style={{ marginTop: 12 }}><StageTable root={cf} kind="calls" /></div></Card>
-      <SectionTitle title="Seller funnel" sub={`Needs the seller list. Best outcome per seller: Accepted > Callback > Rejected > connected with no tag. Unreachable = never connected, with ${settings.attemptsN}+ separate attempts on one day (calls within ${settings.redialGapMin} min of each other count once).`} />
+      <SectionTitle title="Seller funnel" sub={`Needs the seller list. Best disposition per connected seller: Interested > Callback Requested > Not Interested > Call Picked Disconnected > Ringing Not Responding > Not Reachable Switched Off > no disposition. Unreachable = never connected, with ${settings.attemptsN}+ separate attempts on one day (calls within ${settings.redialGapMin} min of each other count once).`} />
       {sf ? (
         <>
           <Card><Funnel root={sf} kind="sellers" empty="No sellers in this selection." /><div style={{ marginTop: 12 }}><StageTable root={sf} kind="sellers" /></div></Card>
