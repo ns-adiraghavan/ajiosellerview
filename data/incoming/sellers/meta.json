@@ -1,0 +1,18 @@
+{
+  "uploader": "sellerview@netscribes.com",
+  "filename": "Seller Sample.xlsx",
+  "note": "",
+  "ts": "2026-12-07T07:33:18.117Z",
+  "applyBackfill": true,
+  "applyOverwrite": true,
+  "mapping": {
+    "phone": "Contact Number",
+    "private": [
+      "Brand Name",
+      "Email",
+      "Contact Number",
+      "Lead ID"
+    ]
+  },
+  "mode": "merge"
+}
