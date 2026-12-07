@@ -150,7 +150,9 @@ def derive(state: dict[str, dict], aliases: dict, exclude: list[str], settings: 
     mobiles = agent_mobiles(state.values())
     test_re = re.compile(SCHEMA["testNotePattern"], re.I)
     rej_words = [w.lower() for w in settings.get("rejectionNoteKeywords", []) if w.strip()]
-    outcomes = SCHEMA["outcomes"]
+    # Outcome = one of the six Tata dispositions, by name (case-insensitive), else by code; anything else is "other".
+    outcomes = {k.lower(): v for k, v in SCHEMA["outcomes"].items()}
+    codes = SCHEMA.get("outcomeCodes", {})
     phones: dict[str, int] = {}
     rows, notes = [], {}
     for k, r in state.items():
@@ -162,7 +164,8 @@ def derive(state: dict[str, dict], aliases: dict, exclude: list[str], settings: 
             agent_sec = to_int(r.get(F["callDuration"])) or 0
         talk = (to_int(r.get(F["outbound"])) or 0) if connected else 0
         disp = (r.get(F["dispName"]) or "").strip()
-        outcome = outcomes.get(disp, "other" if disp else "untagged")
+        code = (r.get(F["dispCode"]) or "").strip().upper()
+        outcome = outcomes.get(disp.lower()) or codes.get(code) or ("other" if disp or code else "untagged")
         phone = norm_phone(r.get(F["client"]))
         pid = None
         if phone:
@@ -182,6 +185,8 @@ def derive(state: dict[str, dict], aliases: dict, exclude: list[str], settings: 
             flags.append("rnrConnected")
         if connected and outcome == "untagged":
             flags.append("untaggedConnected")
+        if outcome == "other":
+            flags.append("unknownDisposition")
         if outcome in ("accepted", "callback") and note and any(w in note.lower() for w in rej_words):
             flags.append("noteContradicts")
         if not date:
