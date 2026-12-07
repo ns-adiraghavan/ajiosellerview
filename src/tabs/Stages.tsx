@@ -37,7 +37,7 @@ function StageTable<T>({ root, kind }: { root: Node<T>; kind: "calls" | "sellers
 
 export default function Stages({ calls, views, hasList, settings }: TabProps) {
   const ui = useUi();
-  const cf = useMemo(() => callFunnel(calls, settings.quickDropSec), [calls, settings.quickDropSec]);
+  const cf = useMemo(() => callFunnel(calls, settings.quickDropSec, settings.redialGapMin), [calls, settings.quickDropSec, settings.redialGapMin]);
   const sf = useMemo(() => (hasList ? sellerFunnel(views, settings.attemptsN) : null), [views, hasList, settings.attemptsN]);
   const attempts = useMemo(() => {
     const m = new Map<number, SellerView[]>();
@@ -46,13 +46,13 @@ export default function Stages({ calls, views, hasList, settings }: TabProps) {
   }, [views]);
   return (
     <div>
-      <SectionTitle title="Call funnel" sub={`Each level adds up to its parent. Quick drop = connected with under ${settings.quickDropSec}s talk. Click a block for its calls.`} />
+      <SectionTitle title="Call funnel" sub={`Each level adds up to its parent. Quick drop = connected with under ${settings.quickDropSec}s talk. Back-to-back redial = not connected and placed within ${settings.redialGapMin} min of the previous call to the same number that day. Click a block for its calls.`} />
       <Card><Funnel root={cf} kind="calls" empty="No calls in this selection." /><div style={{ marginTop: 12 }}><StageTable root={cf} kind="calls" /></div></Card>
-      <SectionTitle title="Seller funnel" sub="Needs the seller list. Best outcome per seller: Accepted > Callback > Rejected > connected with no tag." />
+      <SectionTitle title="Seller funnel" sub={`Needs the seller list. Best outcome per seller: Accepted > Callback > Rejected > connected with no tag. Unreachable = never connected, with ${settings.attemptsN}+ separate attempts on one day (calls within ${settings.redialGapMin} min of each other count once).`} />
       {sf ? (
         <>
           <Card><Funnel root={sf} kind="sellers" empty="No sellers in this selection." /><div style={{ marginTop: 12 }}><StageTable root={sf} kind="sellers" /></div></Card>
-          <SectionTitle title="Attempts per seller" sub={`Attempted sellers by number of calls in the selection. Never connected after ${settings.attemptsN}+ attempts is in the funnel above.`} />
+          <SectionTitle title="Attempts per seller" sub={`Attempted sellers by number of calls in the selection (all calls, redials included). Unreachable is in the funnel above.`} />
           <Card><HBars data={attempts.map(([n, vs]) => ({ name: `${n} attempt${n === 1 ? "" : "s"}`, value: vs.length }))} onPick={(name) => { const n = parseInt(name, 10); ui.openSellers(name, attempts.find(([k]) => k === n)?.[1] ?? []); }} /></Card>
         </>
       ) : <Card><Empty>Upload a seller list to see the seller funnel.</Empty></Card>}
