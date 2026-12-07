@@ -1,6 +1,7 @@
 {
   "quickDropSec": 15,
   "attemptsN": 3,
+  "redialGapMin": 30,
   "rejectionNoteKeywords": [
     "not interested",
     "not intrested",
@@ -16,13 +17,5 @@
     "refused",
     "no requirement"
   ],
-  "sellerColumns": {
-    "phone": "Contact Number",
-    "private": [
-      "Brand Name",
-      "Email",
-      "Contact Number",
-      "Lead ID"
-    ]
-  }
+  "sellerColumns": null
 }
