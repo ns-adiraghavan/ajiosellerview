@@ -14,7 +14,7 @@ function Item({ title, detail, n, onOpen, tone }: { title: string; detail: strin
   );
 }
 
-export default function DataQuality({ calls, allCalls, sellers, filters, idx, meta, hasList }: TabProps) {
+export default function DataQuality({ calls, allCalls, sellers, views, filters, idx, meta, hasList, settings }: TabProps) {
   const ui = useUi();
   const excl = useMemo(() => excludedCalls(allCalls, filters), [allCalls, filters]);
   const exclBy = Object.keys(EXCL_LABEL).map((k) => ({ k, cs: excl.filter((c) => c.excl === k) }));
@@ -65,7 +65,8 @@ export default function DataQuality({ calls, allCalls, sellers, filters, idx, me
         {exclBy.map(({ k, cs }) => <Item key={k} title={EXCL_LABEL[k]} detail={k === "agentMobile" ? "The dialled number appears in the agent-name field as an agent's own mobile." : k === "test" ? "Notes contain the word test." : "Admin-maintained list."} n={cs.length} onOpen={() => ui.openCalls(`Excluded: ${EXCL_LABEL[k]}`, cs)} />)}
       </Card>
       <Card title="Seller list" sub={hasList ? `${num(meta.sellers?.rows ?? 0)} rows · phone column: ${meta.sellers?.phoneColumn ?? "–"}` : "No seller list uploaded."}>
-        {SELLER_DQ.map((d) => { const ss = sellers.filter((s) => s.flags.includes(d.code)); return <Item key={d.code} title={d.title} detail={d.detail} n={ss.length} tone="warn" onOpen={() => ui.openSellers(d.title, sellerViews(ss, calls))} />; })}
+        {SELLER_DQ.map((d) => { const ss = sellers.filter((s) => s.flags.includes(d.code)); return <Item key={d.code} title={d.title} detail={d.detail} n={ss.length} tone="warn" onOpen={() => ui.openSellers(d.title, sellerViews(ss, calls, settings.attemptsN))} />; })}
+        {hasList && (() => { const b2b = views.filter((v) => v.reach === "backToBack"); return <Item title="False Unreachable: back-to-back only" detail={`Never connected; ${settings.attemptsN}+ calls on a day, but fewer than ${settings.attemptsN} separate attempts (calls within ${settings.redialGapMin} min count once). Not counted as Unreachable.`} n={b2b.length} tone="warn" onOpen={() => ui.openSellers("False Unreachable: back-to-back only", b2b)} />; })()}
         {hasList && <Item title="Called numbers not in the list" detail="Listed under Sellers › Not in list." n={new Set(unmatched.map((c) => c.pid)).size} onOpen={() => ui.openCalls("Calls to numbers not in the list", unmatched)} />}
       </Card>
       <Card title="Ingest">
