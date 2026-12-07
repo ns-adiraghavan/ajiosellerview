@@ -1,0 +1,33 @@
+{
+  "_doc": "Synthetic fixtures (fake numbers). Shared by scripts/test_pipeline.py and scripts/test_metrics.ts so the browser preview and the pipeline agree.",
+  "calls": {
+    "rows": 10,
+    "year": "2026",
+    "excluded": { "test": 1, "agentMobile": 1 },
+    "inMetrics": 8,
+    "connected": 6,
+    "notConnected": 2,
+    "agents": { "Asha Rao": 4, "Ravi Kumar": 4 },
+    "outcomesConnected": { "accepted": 1, "rejected": 2, "callback": 1, "rnr": 1, "untagged": 1 },
+    "rejectedQuick": 1,
+    "rejectedConv": 1,
+    "agentSec": 281,
+    "talkSec": 186,
+    "flags": { "rnrConnected": 1, "untaggedConnected": 1, "noteContradicts": 1 },
+    "ncBuckets": { "noanswer": 1, "unreachable": 1 }
+  },
+  "reupload": { "new": 0, "backfill": 0, "conflict": 0, "unchanged": 8, "excluded": 2 },
+  "backfill": { "new": 0, "backfill": 1, "conflict": 0, "unchanged": 7, "backfillCells": 2, "conflictCells": 0 },
+  "conflict": { "new": 0, "backfill": 0, "conflict": 1, "unchanged": 7, "backfillCells": 0, "conflictCells": 2 },
+  "sellers": {
+    "rows": 6,
+    "phoneColumn": "Mobile No",
+    "private": ["Shop Name", "Mail", "Mobile No"],
+    "public": ["Ref", "Segment"],
+    "sharedNumbers": 1,
+    "invalid": 1,
+    "cleaned": 1,
+    "matchedSellers": 4,
+    "matchedNumbers": 3
+  }
+}
