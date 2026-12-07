@@ -37,6 +37,7 @@ PREFIX = {"calls": "c", "sellers": "s"}
 DEFAULT_SETTINGS = {
     "quickDropSec": 15,
     "attemptsN": 3,
+    "redialGapMin": 30,
     "rejectionNoteKeywords": ["not interested", "not intrested", "wrong number", "wrong no", "wrong person", "not required",
                               "no need", "don't want", "dont want", "do not want", "not want", "refused", "no requirement"],
     "sellerColumns": None,
