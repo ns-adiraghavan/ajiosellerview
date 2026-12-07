@@ -11,6 +11,7 @@ import type { Call, Settings as S } from "../data/types";
 export default function Settings({ token, settings, calls, onChanged }: { token: string; settings: S; calls: Call[]; onChanged: () => void }) {
   const [quick, setQuick] = useState(String(settings.quickDropSec));
   const [n, setN] = useState(String(settings.attemptsN));
+  const [gap, setGap] = useState(String(settings.redialGapMin ?? 30));
   const [kw, setKw] = useState(settings.rejectionNoteKeywords.join("\n"));
   const [aliases, setAliases] = useState<[string, string][]>([]);
   const [excl, setExcl] = useState("");
@@ -36,6 +37,7 @@ export default function Settings({ token, settings, calls, onChanged }: { token:
   }
   const saveRules = () => run("Thresholds", () => updateJson<S>(GITHUB.settingsPath, token, (cur) => ({ ...settings, ...(cur ?? {}),
     quickDropSec: Math.max(1, parseInt(quick, 10) || 15), attemptsN: Math.max(1, parseInt(n, 10) || 3),
+    redialGapMin: Math.max(1, parseInt(gap, 10) || 30),
     rejectionNoteKeywords: kw.split("\n").map((s) => s.trim()).filter(Boolean) }), "settings: thresholds"));
   const saveAliases = () => run("Agent aliases", () => updateJson(GITHUB.agentsPath, token, () => ({ aliases: Object.fromEntries(aliases.filter(([a, b]) => a.trim() && b.trim()).map(([a, b]) => [a.trim(), b.trim()])) }), "settings: agent aliases"));
   const badExcl = excl.split("\n").map((s) => s.trim()).filter((s) => s && !normPhone(s));
@@ -48,7 +50,8 @@ export default function Settings({ token, settings, calls, onChanged }: { token:
       <Card title="Thresholds" sub="Used across every tab.">
         <div className="form-grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
           <label>Quick drop: talk time under (seconds)<div className="field"><input className="plain" inputMode="numeric" value={quick} onChange={(e) => setQuick(e.target.value.replace(/\D/g, ""))} /></div></label>
-          <label>Never connected after N attempts<div className="field"><input className="plain" inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, ""))} /></div></label>
+          <label>Unreachable: separate attempts in one day<div className="field"><input className="plain" inputMode="numeric" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, ""))} /></div></label>
+          <label>Back-to-back redial: within (minutes) of the previous call to the number<div className="field"><input className="plain" inputMode="numeric" value={gap} onChange={(e) => setGap(e.target.value.replace(/\D/g, ""))} /></div></label>
         </div>
         <label style={{ display: "block", marginTop: 10 }}>Rejection / wrong-person words in Notes (one per line). An Interested or Callback call whose note contains one is flagged in Data quality.
           <div className="field"><textarea className="plain" rows={7} style={{ width: "100%" }} value={kw} onChange={(e) => setKw(e.target.value)} /></div></label>
