@@ -1,0 +1,20 @@
+{
+  "quickDropSec": 15,
+  "attemptsN": 3,
+  "rejectionNoteKeywords": [
+    "not interested",
+    "not intrested",
+    "wrong number",
+    "wrong no",
+    "wrong person",
+    "not required",
+    "no need",
+    "don't want",
+    "dont want",
+    "do not want",
+    "not want",
+    "refused",
+    "no requirement"
+  ],
+  "sellerColumns": null
+}
