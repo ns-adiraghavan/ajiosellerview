@@ -34,7 +34,7 @@ export default function TimeByOutcome({ calls, settings }: TabProps) {
   if (!con.length) return <Card><Empty>No connected calls in this selection.</Empty></Card>;
   return (
     <div>
-      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Connected calls only. Every average is shown with its number of calls (n). Rejected is split at {settings.quickDropSec}s of talk time.</p>
+      <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>Connected calls only. Every average is shown with its number of calls (n). Not Interested is split at {settings.quickDropSec}s of talk time.</p>
       <div className="grid g2">
         <Card title="Talk time per call" sub="Average (dark) and median (light)">
           <div className="lbl">Average</div><Bars rows={rows} value={(r) => r.avgTalk} color={BAR} onPick={pick} />
