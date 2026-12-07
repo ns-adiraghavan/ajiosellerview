@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+.env.local
+*.local
+__pycache__
+*.pyc
+*.tsbuildinfo
+# Real inputs never go into the repo by hand (uploads arrive through the Upload tab only)
+/call_report_*.csv
+/*.xlsx
+/*.xls
+/*.csv
+scripts/fixtures/real/
