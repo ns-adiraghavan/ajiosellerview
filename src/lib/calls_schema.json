@@ -1,0 +1,40 @@
+{
+  "_doc": "Tata Tele call report columns. Shared by scripts/calls_build.py and src/lib/ingest/calls.ts. Headers are matched case- and space-insensitively; only `required` must be present.",
+  "key": "Call ID",
+  "required": ["Call ID", "Status", "Date"],
+  "fields": {
+    "status": "Status",
+    "date": "Date",
+    "client": "Client Number",
+    "callDuration": "Call Duration",
+    "inbound": "Inbound Duration",
+    "outbound": "Outbound Duration",
+    "onCall": "Agent OnCallTime(Click To Call)",
+    "reasonKey": "Reason Key",
+    "hangup": "Hangup Cause",
+    "dispCode": "Agent Disposition Code",
+    "dispName": "Agent Disposition Name",
+    "notes": "Notes",
+    "agentName": "Agent Name(Click To Call)",
+    "circle": "Circle",
+    "operator": "Operator",
+    "callFlow": "Call Flow"
+  },
+  "optional": ["IVR", "Auto-attendent", "Department", "Voicemail", "Time Group", "DTMF", "Agent Ring Time(in seconds)", "SIP Response", "Direction", "My Number", "Answered By Agent", "Not Answered By Agent", "Recording", "Recording File Name"],
+  "piiColumns": ["Client Number", "Notes", "My Number", "Call Flow", "Agent Name(Click To Call)", "Answered By Agent", "Not Answered By Agent", "Recording", "Recording File Name"],
+  "caseInsensitive": ["Notes"],
+  "connectedStatus": "Answered",
+  "outcomes": {
+    "Interested": "accepted",
+    "Not Interested": "rejected",
+    "Callback Requested": "callback",
+    "Ringing Not Responding": "rnr"
+  },
+  "notConnected": [
+    { "bucket": "unreachable", "label": "Unreachable", "match": ["channel unavailable", "unallocated", "invalid number"] },
+    { "bucket": "declined", "label": "Seller declined", "match": ["disconnected by callee"] },
+    { "bucket": "noanswer", "label": "No answer", "match": ["noanswer", "cancel", "no answer", "no user response"] }
+  ],
+  "notConnectedOther": { "bucket": "other", "label": "Other" },
+  "testNotePattern": "\\btest"
+}
