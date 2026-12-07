@@ -20,7 +20,7 @@ function Branch<T>({ node, parent, path, kind, inherited }: { node: Node<T>; par
   const pct = parent ? share(n, pn) : "";
   const width = parent && pn ? (n / pn) * 100 : 100;
   const kids = node.children.filter((c) => c.items.length > 0);
-  const grid = kids.length >= 4 && kids.every((k) => !k.children.some((c) => c.items.length));
+  const leaves = kids.length > 0 && kids.every((k) => !k.children.some((c) => c.items.length));
   const title = [...path, node.label].join(" › ");
   const sub = parent ? `${pct} of ${parent.label}` : undefined;
   const talk = sum(node.calls, (c) => c.talkSec);
@@ -37,11 +37,40 @@ function Branch<T>({ node, parent, path, kind, inherited }: { node: Node<T>; par
         <span className="fn-bar" aria-hidden="true"><i style={{ width: `${width}%` }} /></span>
         <span className="fn-m muted">talk {dur(talk)} · avg agent {dur(avgAgent)}</span>
       </div>
-      {kids.length > 0 && (
-        <div className={grid ? "fn-kids fn-grid" : "fn-kids"}>
-          {kids.map((k) => <Branch key={k.key} node={k} parent={node} path={parent ? [...path, node.label] : []} kind={kind} inherited={tone} />)}
-        </div>
-      )}
+      {kids.length > 0 && (leaves
+        ? <div className="fn-kids"><div className="fn-node"><Leaves kids={kids} parent={node} path={parent ? [...path, node.label] : []} kind={kind} inherited={tone} /></div></div>
+        : (
+          <div className="fn-kids">
+            {kids.map((k) => <Branch key={k.key} node={k} parent={node} path={parent ? [...path, node.label] : []} kind={kind} inherited={tone} />)}
+          </div>
+        ))}
+    </div>
+  );
+}
+
+/** End-of-line branches: one compact panel of rows (label, count, % of parent, bar) instead of a block each. */
+function Leaves<T>({ kids, parent, path, kind, inherited }: { kids: Node<T>[]; parent: Node<T>; path: string[]; kind: "calls" | "sellers"; inherited: string }) {
+  const ui = useUi();
+  const pn = parent.items.length;
+  return (
+    <div className="fn-list">
+      {kids.map((k) => {
+        const n = k.items.length, pct = share(n, pn), sub = `${pct} of ${parent.label}`;
+        const talk = sum(k.calls, (c) => c.talkSec);
+        const avgAgent = k.calls.length ? sum(k.calls, (c) => c.agentSec) / k.calls.length : null;
+        const title = [...path, parent.label, k.label].join(" › ");
+        const desc = `${k.label}: ${n} ${kind}, ${sub}. Talk ${dur(talk)}, average agent time ${dur(avgAgent)} (n=${k.calls.length} calls).`;
+        const open = () => (kind === "calls" ? ui.openCalls(title, k.items as unknown as Call[], sub) : ui.openSellers(title, k.items as unknown as SellerView[], sub));
+        return (
+          <button key={k.key} type="button" className={`fn-li fn-${k.tone ?? inherited}`} onClick={open} aria-label={`${desc} Open the list.`} title={[desc, k.help].filter(Boolean).join("\n")}>
+            <span className="fn-li-l">{k.label}</span>
+            <span className="fn-li-v">{num(n)}</span>
+            <span className="fn-li-p">{pct}</span>
+            <span className="fn-li-bar" aria-hidden="true"><i style={{ width: `${pn ? (n / pn) * 100 : 0}%` }} /></span>
+            <span className="fn-li-m">talk {dur(talk)} · avg agent {dur(avgAgent)}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
