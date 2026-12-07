@@ -2,8 +2,10 @@
 // Every number on the dashboard is computed here from calls.json + sellers.json.
 // Definitions (scope section 4):
 //   Connected = Status Answered; Not connected = Missed.
-//   Outcome from Agent Disposition Name (pipeline): Interested=accepted, Not Interested=rejected,
-//   Callback Requested=callback, Ringing Not Responding=rnr, blank=untagged.
+//   Outcome = Agent Disposition Name, one of the six Tata dispositions (internal key in brackets):
+//   Interested (accepted), Not Interested (rejected), Callback Requested (callback), Ringing Not Responding (rnr),
+//   Call Picked Disconnected (cpd), Not Reachable Switched Off (nrso). Blank = No disposition (untagged);
+//   any other name = Not in disposition list (other), flagged in Data quality. Labels shown are always the Tata names.
 //   Quick drop = connected and talk time < settings.quickDropSec (default 15 s); else Conversation.
 //   Agent time = Agent OnCallTime; talk time = Outbound Duration; ring/wait = max(0, agent - talk) per call.
 //   Excluded calls (test notes, exclude list, agent mobiles) never enter metrics; they are listed in Data quality.
@@ -15,8 +17,10 @@ export const NO_FILTERS: Filters = { from: null, to: null, agents: [], attrCol: 
 export interface Tally { name: string; value: number }
 
 export const OUTCOME_LABEL: Record<Outcome, string> = {
-  accepted: "Accepted", rejected: "Rejected", callback: "Callback", rnr: "RNR", untagged: "Untagged", other: "Other tag",
+  accepted: "Interested", rejected: "Not Interested", callback: "Callback Requested", rnr: "Ringing Not Responding",
+  cpd: "Call Picked Disconnected", nrso: "Not Reachable Switched Off", untagged: "No disposition", other: "Not in disposition list",
 };
+export const OUTCOME_ORDER: Outcome[] = ["accepted", "rejected", "callback", "rnr", "cpd", "nrso", "untagged", "other"];
 export const NC_LABEL: Record<NcBucket, string> = { unreachable: "Unreachable", noanswer: "No answer", declined: "Seller declined", other: "Other" };
 export const EXCL_LABEL: Record<string, string> = { test: "Test call (Notes say test)", excludeList: "Number on the exclude list", agentMobile: "Agent's own mobile" };
 
@@ -39,17 +43,16 @@ export function dur(sec: number | null | undefined): string {
 }
 export const mins = (sec: number) => `${(sec / 60).toLocaleString("en-IN", { maximumFractionDigits: 0 })} min`;
 export const isQuick = (c: Call, q: number) => c.connected && c.talkSec < q;
-/** Rejected split: quick drop (< threshold) or conversation. */
+/** Not Interested split: quick drop (< threshold) or conversation. */
 export function bucketOf(c: Call, q: number): string {
   if (!c.connected) return "notConnected";
   if (c.outcome === "rejected") return c.talkSec < q ? "rejectedQuick" : "rejectedConv";
   return c.outcome;
 }
 export const BUCKET_LABEL: Record<string, string> = {
-  accepted: "Accepted", rejectedQuick: "Rejected, quick drop", rejectedConv: "Rejected, conversation", callback: "Callback",
-  rnr: "RNR", untagged: "Untagged", other: "Other tag", notConnected: "Not connected",
+  ...OUTCOME_LABEL, rejectedQuick: "Not Interested, quick drop", rejectedConv: "Not Interested, conversation", notConnected: "Not connected",
 };
-export const BUCKET_ORDER = ["accepted", "rejectedQuick", "rejectedConv", "callback", "rnr", "untagged", "other"];
+export const BUCKET_ORDER = ["accepted", "rejectedQuick", "rejectedConv", "callback", "rnr", "cpd", "nrso", "untagged", "other"];
 
 export function uniq(xs: (string | null | undefined)[]): string[] {
   return [...new Set(xs.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b));
@@ -179,10 +182,9 @@ export interface Node<T = Call> {
 const mk = <T,>(key: string, label: string, items: T[], calls: Call[], children: Node<T>[] = [], tone?: Node["tone"], help?: string): Node<T> => ({ key, label, items, calls, children, tone, help });
 const callNode = (key: string, label: string, calls: Call[], children: Node[] = [], tone?: Node["tone"], help?: string) => mk<Call>(key, label, calls, calls, children, tone, help);
 
-function outcomeKids(prefix: string, calls: Call[], rejLabel: string): Node[] {
-  const t = (o: Outcome): Node["tone"] => (o === "accepted" ? "good" : o === "rejected" ? "crit" : o === "untagged" || o === "other" ? "mute" : "warn");
-  return (["accepted", "rejected", "callback", "rnr", "untagged", "other"] as Outcome[]).map((o) =>
-    callNode(`${prefix}:${o}`, o === "rejected" ? rejLabel : OUTCOME_LABEL[o], calls.filter((c) => c.outcome === o), [], t(o)));
+const outcomeTone = (o: Outcome): Node["tone"] => (o === "accepted" ? "good" : o === "rejected" ? "crit" : o === "untagged" || o === "other" ? "mute" : "warn");
+function outcomeKids(prefix: string, calls: Call[]): Node[] {
+  return OUTCOME_ORDER.map((o) => callNode(`${prefix}:${o}`, OUTCOME_LABEL[o], calls.filter((c) => c.outcome === o), [], outcomeTone(o)));
 }
 
 // --------------------------------------------------------------------------- redials
@@ -212,8 +214,8 @@ export function callFunnel(calls: Call[], q: number, gapMin = 30): Node {
   const sep = nc.filter(isSeparate), red = nc.filter((c) => c.redial);
   return callNode("dialled", "Dialled", calls, [
     callNode("connected", "Connected", con, [
-      callNode("quick", `Quick drop (<${q}s talk)`, quick, outcomeKids("q", quick, "Rejected, quick drop"), "warn"),
-      callNode("conv", `Conversation (≥${q}s)`, conv, outcomeKids("c", conv, "Rejected, conversation"), "blue"),
+      callNode("quick", `Quick drop (<${q}s talk)`, quick, outcomeKids("q", quick), "warn"),
+      callNode("conv", `Conversation (≥${q}s)`, conv, outcomeKids("c", conv), "blue"),
     ], "blue"),
     callNode("notConnected", "Not connected", nc, [
       callNode("ncSep", "Separate attempt", sep, ncKids("ns", sep), "warn", `First call to the number that day, or ${gapMin}+ min after the previous one`),
@@ -225,7 +227,7 @@ export function callFunnel(calls: Call[], q: number, gapMin = 30): Node {
 export type Reach = "unreachable" | "backToBack" | "tooFew";
 export const REACH_LABEL: Record<Reach, string> = { unreachable: "Unreachable", backToBack: "Back-to-back only (not valid)", tooFew: "Not enough attempts yet" };
 export interface SellerView {
-  row: SellerRow; calls: Call[]; attempts: number; connected: boolean; best: "accepted" | "callback" | "rejected" | "noTag" | null;
+  row: SellerRow; calls: Call[]; attempts: number; connected: boolean; best: Outcome | null;
   last: Call | null; talkSec: number; agentSec: number;
   /** Best single day: separate attempts and total calls. */
   maxSepDay: number; maxCallsDay: number;
@@ -241,7 +243,11 @@ export function reachOf(calls: Call[], n: number): { reach: Reach | null; maxSep
   if (!calls.length || calls.some((c) => c.connected)) return { reach: null, maxSepDay, maxCallsDay };
   return { reach: maxSepDay >= n ? "unreachable" : maxCallsDay >= n ? "backToBack" : "tooFew", maxSepDay, maxCallsDay };
 }
-const RANK = { accepted: 4, callback: 3, rejected: 2, noTag: 1 } as const;
+/** Best disposition a connected seller reached: Interested > Callback Requested > Not Interested > Call Picked Disconnected
+ *  > Ringing Not Responding > Not Reachable Switched Off > Not in list > No disposition. */
+export type Best = Outcome;
+export const BEST_ORDER: Best[] = ["accepted", "callback", "rejected", "cpd", "rnr", "nrso", "other", "untagged"];
+const RANK = Object.fromEntries(BEST_ORDER.map((b, i) => [b, BEST_ORDER.length - i])) as Record<Best, number>;
 export function sellerViews(sellers: SellerRow[], calls: Call[], n = 3): SellerView[] {
   const byPid = new Map<number, Call[]>();
   for (const c of calls) if (c.pid != null) { const l = byPid.get(c.pid); if (l) l.push(c); else byPid.set(c.pid, [c]); }
@@ -250,14 +256,14 @@ export function sellerViews(sellers: SellerRow[], calls: Call[], n = 3): SellerV
     const con = cs.filter((c) => c.connected);
     let best: SellerView["best"] = null;
     for (const c of con) {
-      const b = c.outcome === "accepted" ? "accepted" : c.outcome === "callback" ? "callback" : c.outcome === "rejected" ? "rejected" : "noTag";
+      const b = c.outcome;
       if (!best || RANK[b] > RANK[best]) best = b;
     }
     const sorted = [...cs].sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
     return { row, calls: cs, attempts: cs.length, connected: con.length > 0, best, last: sorted[sorted.length - 1] ?? null, talkSec: sum(cs, (c) => c.talkSec), agentSec: sum(cs, (c) => c.agentSec), ...reachOf(cs, n) };
   });
 }
-export const BEST_LABEL = { accepted: "Accepted", callback: "Callback", rejected: "Rejected", noTag: "Connected, no tag" } as const;
+export const BEST_LABEL = OUTCOME_LABEL;
 
 /** In list -> Attempted / Not attempted -> Connected / Never connected -> best outcome. */
 export function sellerFunnel(views: SellerView[], n: number): Node<SellerView> {
@@ -265,7 +271,7 @@ export function sellerFunnel(views: SellerView[], n: number): Node<SellerView> {
   const sn = (key: string, label: string, vs: SellerView[], kids: Node<SellerView>[] = [], tone?: Node["tone"], help?: string) => mk<SellerView>(key, label, vs, cs(vs), kids, tone, help);
   const att = views.filter((v) => v.attempts > 0), not = views.filter((v) => v.attempts === 0);
   const con = att.filter((v) => v.connected), never = att.filter((v) => !v.connected);
-  const best = (["accepted", "callback", "rejected", "noTag"] as const).map((b) => sn(`best:${b}`, BEST_LABEL[b], con.filter((v) => v.best === b), [], b === "accepted" ? "good" : b === "rejected" ? "crit" : b === "noTag" ? "mute" : "warn"));
+  const best = BEST_ORDER.map((b) => sn(`best:${b}`, BEST_LABEL[b], con.filter((v) => v.best === b), [], outcomeTone(b)));
   return sn("list", "In list", views, [
     sn("attempted", "Attempted", att, [
       sn("sConnected", "Connected", con, best, "blue"),
@@ -309,6 +315,7 @@ export const DQ: { code: string; title: string; detail: string }[] = [
   { code: "rnrConnected", title: "Connected call tagged RNR", detail: "Status Answered but disposition Ringing Not Responding." },
   { code: "noteContradicts", title: "Interested / Callback with a rejection note", detail: "Notes read as a rejection or wrong person (keywords in Settings)." },
   { code: "untaggedConnected", title: "Connected call with no disposition", detail: "Answered calls with a blank Agent Disposition Name." },
+  { code: "unknownDisposition", title: "Disposition not in the list", detail: "Agent Disposition Name is none of the six: Callback Requested, Interested, Not Interested, Ringing Not Responding, Call Picked Disconnected, Not Reachable Switched Off." },
   { code: "noDate", title: "Call without a usable date", detail: "Date could not be read; kept out of date-filtered views." },
   { code: "invalidPhone", title: "Call to an invalid number", detail: "Fewer than 10 digits after cleaning; cannot match a seller." },
 ];
