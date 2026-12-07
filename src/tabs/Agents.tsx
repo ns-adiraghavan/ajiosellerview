@@ -14,6 +14,8 @@ const STAGES: { key: string; label: string; test: (c: Call, q: number) => boolea
   { key: "connected", label: "Connected", test: (c) => c.connected },
   { key: "quick", label: "Quick drop", test: (c, q) => c.connected && c.talkSec < q },
   { key: "conv", label: "Conversation", test: (c, q) => c.connected && c.talkSec >= q },
+  { key: "ncSep", label: "Not conn., separate", test: (c) => !c.connected && !c.redial },
+  { key: "ncRed", label: "Not conn., redial", test: (c) => !c.connected && !!c.redial },
   { key: "acc", label: "Accepted", test: (c) => c.connected && c.outcome === "accepted" },
   { key: "rq", label: "Rejected, quick drop", test: (c, q) => c.connected && c.outcome === "rejected" && c.talkSec < q },
   { key: "rc", label: "Rejected, conversation", test: (c, q) => c.connected && c.outcome === "rejected" && c.talkSec >= q },
@@ -40,6 +42,7 @@ export default function Agents({ calls, settings }: TabProps) {
     { key: "rq", label: `Rejected <${q}s`, title: "Rejected, quick drop", align: "r", value: (r) => r.rejectedQuick },
     { key: "rc", label: `Rejected ≥${q}s`, title: "Rejected, conversation", align: "r", value: (r) => r.rejectedConv },
     { key: "cb", label: "Callbacks", align: "r", value: (r) => r.callbacks },
+    { key: "b2b", label: "Back-to-back redials", title: `Not connected, within ${settings.redialGapMin} min of the previous call to the same number`, align: "r", value: (r) => r.list.filter((c) => !c.connected && c.redial).length },
     { key: "unt", label: "Untagged connected %", align: "r", value: (r) => r.untaggedPct, render: (r) => `${pct(r.untaggedPct)} (${num(r.untaggedConnected)})` },
     { key: "days", label: "First – last call per day", value: (r) => r.days.map((d) => `${d.date} ${d.first ?? ""}-${d.last ?? ""}`).join("; "),
       render: (r) => <div style={{ fontSize: 12 }}>{r.days.map((d) => <div key={d.date}>{fmtShort(d.date)}: {d.first?.slice(0, 5) ?? "–"} – {d.last?.slice(0, 5) ?? "–"}</div>)}</div> },
@@ -53,8 +56,8 @@ export default function Agents({ calls, settings }: TabProps) {
       {cur && (
         <>
           <SectionTitle title={cur.agent} sub={`${num(cur.calls)} calls · agent time ${dur(cur.agentSec)} · talk ${dur(cur.talkSec)}`} right={<button className="btn sm" onClick={() => setSel(null)}>Close</button>} />
-          <div className="grid g2">
-            <Card title="Stage funnel"><Funnel root={callFunnel(cur.list, q)} kind="calls" empty="No calls." /></Card>
+          <div className="agent-detail">
+            <Card title="Stage funnel"><Funnel root={callFunnel(cur.list, q, settings.redialGapMin)} kind="calls" empty="No calls." /></Card>
             <Card title="Calls by hour (IST)"><TimeChart data={byHour(cur.list)} series={[{ key: "Calls", label: "Calls" }, { key: "Connected", label: "Connected" }]} kind="bar" /></Card>
           </div>
         </>
